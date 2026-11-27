@@ -26,12 +26,42 @@ where
         crate::packed_str::impls_for_matching::contains_owned::<BITS>(&self.bits, &needle.bits)
     }
 
+    #[inline]
+    pub fn contains_str(&self, needle: crate::PackedStr<'_, C, BITS>) -> bool {
+        crate::packed_str::impls_for_matching::contains_owned_view::<C, BITS>(&self.bits, needle)
+    }
+
+    #[inline]
+    pub fn contains_string(&self, needle: &Self) -> bool {
+        self.contains(needle)
+    }
+
     pub fn find(&self, needle: &Self) -> Option<usize> {
         crate::packed_str::impls_for_matching::find_owned::<BITS>(&self.bits, &needle.bits)
     }
 
+    #[inline]
+    pub fn find_str(&self, needle: crate::PackedStr<'_, C, BITS>) -> Option<usize> {
+        crate::packed_str::impls_for_matching::find_owned_view::<C, BITS>(&self.bits, needle)
+    }
+
+    #[inline]
+    pub fn find_string(&self, needle: &Self) -> Option<usize> {
+        self.find(needle)
+    }
+
     pub fn rfind(&self, needle: &Self) -> Option<usize> {
         crate::packed_str::impls_for_matching::rfind_owned::<BITS>(&self.bits, &needle.bits)
+    }
+
+    #[inline]
+    pub fn rfind_str(&self, needle: crate::PackedStr<'_, C, BITS>) -> Option<usize> {
+        crate::packed_str::impls_for_matching::rfind_owned_view::<C, BITS>(&self.bits, needle)
+    }
+
+    #[inline]
+    pub fn rfind_string(&self, needle: &Self) -> Option<usize> {
+        self.rfind(needle)
     }
 
     pub fn strip_prefix(&self, prefix: &Self) -> Option<Self> {
@@ -46,3 +76,6 @@ where
             .map(Self::from_valid_bits)
     }
 }
+
+#[cfg(test)]
+mod tests_for_search_forms;

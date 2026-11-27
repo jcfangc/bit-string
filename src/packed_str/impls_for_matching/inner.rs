@@ -24,7 +24,7 @@ impl<'a> NeedlePrefix<'a> {
         }
     }
 
-    fn matches_at<const HAYSTACK_START_ZERO: bool>(
+    fn matches_at<const HAYSTACK_START_ZERO: bool, const NEEDLE_START_ZERO: bool>(
         &self,
         haystack: BitStr<'_>,
         bit_start: usize,
@@ -36,7 +36,8 @@ impl<'a> NeedlePrefix<'a> {
         };
         let candidate_prefix = candidate_word & self.first_word_mask;
         candidate_prefix == self.first_word
-            && (self.bits.bit_len() <= WORD_BITS || haystack.matches_at_str(bit_start, self.bits))
+            && (self.bits.bit_len() <= WORD_BITS
+                || haystack.matches_at_inner::<false, NEEDLE_START_ZERO>(bit_start, self.bits))
     }
 }
 
@@ -109,7 +110,7 @@ pub(super) fn find<
 
     let width = usize::from(BITS);
     let last_start = last_candidate::<BITS>(haystack, needle)?;
-    if haystack.matches_at_str(0, needle) {
+    if haystack.matches_at_inner::<false, NEEDLE_START_ZERO>(0, needle) {
         return Some(0);
     }
     let needle = NeedlePrefix::new::<NEEDLE_START_ZERO>(needle);
@@ -128,7 +129,10 @@ pub(super) fn find<
         for lane in 0..candidate_count {
             if matching_lanes & (1 << lane) != 0 {
                 let char_start = first_char + lane;
-                if needle.matches_at::<HAYSTACK_START_ZERO>(haystack, char_start * width) {
+                if needle.matches_at::<HAYSTACK_START_ZERO, NEEDLE_START_ZERO>(
+                    haystack,
+                    char_start * width,
+                ) {
                     return Some(char_start);
                 }
             }
@@ -153,7 +157,7 @@ pub(super) fn rfind<
 
     let width = usize::from(BITS);
     let last_start = last_candidate::<BITS>(haystack, needle)?;
-    if haystack.matches_at_str(last_start * width, needle) {
+    if haystack.matches_at_inner::<false, NEEDLE_START_ZERO>(last_start * width, needle) {
         return Some(last_start);
     }
     if last_start == 0 {
@@ -176,7 +180,10 @@ pub(super) fn rfind<
         for lane in (0..candidate_count).rev() {
             if matching_lanes & (1 << lane) != 0 {
                 let char_start = batch_start + lane;
-                if needle.matches_at::<HAYSTACK_START_ZERO>(haystack, char_start * width) {
+                if needle.matches_at::<HAYSTACK_START_ZERO, NEEDLE_START_ZERO>(
+                    haystack,
+                    char_start * width,
+                ) {
                     return Some(char_start);
                 }
             }

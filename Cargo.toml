@@ -121,3 +121,8 @@ required-features = ["bench-competitors"]
 [[bench]]
 name = "packed_matching"
 harness = false
+
+[[bench]]
+name = "packed_search_needle_types"
+harness = false
+required-features = ["bench-experimental"]

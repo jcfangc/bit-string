@@ -23,6 +23,36 @@ pub(crate) fn rfind_owned<const BITS: u8>(
     inner::rfind::<BITS, true, true>(haystack.as_bit_str(), needle.as_bit_str())
 }
 
+pub(crate) fn contains_owned_view<C, const BITS: u8>(
+    haystack: &crate::BitString,
+    needle: PackedStr<'_, C, BITS>,
+) -> bool
+where
+    C: PackedChar<BITS>,
+{
+    inner::contains::<BITS, true, false>(haystack.as_bit_str(), needle.bits)
+}
+
+pub(crate) fn find_owned_view<C, const BITS: u8>(
+    haystack: &crate::BitString,
+    needle: PackedStr<'_, C, BITS>,
+) -> Option<usize>
+where
+    C: PackedChar<BITS>,
+{
+    inner::find::<BITS, true, false>(haystack.as_bit_str(), needle.bits)
+}
+
+pub(crate) fn rfind_owned_view<C, const BITS: u8>(
+    haystack: &crate::BitString,
+    needle: PackedStr<'_, C, BITS>,
+) -> Option<usize>
+where
+    C: PackedChar<BITS>,
+{
+    inner::rfind::<BITS, true, false>(haystack.as_bit_str(), needle.bits)
+}
+
 impl<C, const BITS: u8> PackedStr<'_, C, BITS>
 where
     C: PackedChar<BITS>,
@@ -49,12 +79,42 @@ where
         inner::contains::<BITS, false, false>(self.bits, needle.bits)
     }
 
+    #[inline]
+    pub fn contains_str(&self, needle: Self) -> bool {
+        self.contains(needle)
+    }
+
+    #[inline]
+    pub fn contains_string(&self, needle: &PackedString<C, BITS>) -> bool {
+        inner::contains::<BITS, false, true>(self.bits, needle.bits().as_bit_str())
+    }
+
     pub fn find(&self, needle: Self) -> Option<usize> {
         inner::find::<BITS, false, false>(self.bits, needle.bits)
     }
 
+    #[inline]
+    pub fn find_str(&self, needle: Self) -> Option<usize> {
+        self.find(needle)
+    }
+
+    #[inline]
+    pub fn find_string(&self, needle: &PackedString<C, BITS>) -> Option<usize> {
+        inner::find::<BITS, false, true>(self.bits, needle.bits().as_bit_str())
+    }
+
     pub fn rfind(&self, needle: Self) -> Option<usize> {
         inner::rfind::<BITS, false, false>(self.bits, needle.bits)
+    }
+
+    #[inline]
+    pub fn rfind_str(&self, needle: Self) -> Option<usize> {
+        self.rfind(needle)
+    }
+
+    #[inline]
+    pub fn rfind_string(&self, needle: &PackedString<C, BITS>) -> Option<usize> {
+        inner::rfind::<BITS, false, true>(self.bits, needle.bits().as_bit_str())
     }
 
     pub fn strip_prefix(&self, prefix: Self) -> Option<Self> {
