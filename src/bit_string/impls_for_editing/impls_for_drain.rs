@@ -54,14 +54,18 @@ impl BitString {
 
     /// Assigning variant: removes `interval` from `self`.
     ///
-    /// Always allocates a fresh buffer and swaps it in — profiling shows that
-    /// `copy_bits → paste_to` via memcpy beats any in-place bit-shifting
-    /// approach for typical workloads.
+    /// An interval that reaches the end after clamping is truncated in place,
+    /// preserving capacity. When a suffix remains, bulk copying into a fresh
+    /// buffer has been faster than shifting it in place for typical workloads.
     #[inline]
     pub fn drain_interval_assign(&mut self, interval: UsizeCO) {
         let Some(clamped) = self.clamp_drain_interval(interval) else {
             return;
         };
+        if clamped.end_excl() == self.bit_len {
+            self.truncate_inner::<false>(clamped.start());
+            return;
+        }
         let (words, bit_len) = self.drain_allocate(clamped);
         self.words = words;
         self.bit_len = bit_len;
