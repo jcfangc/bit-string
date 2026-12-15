@@ -9,6 +9,11 @@ impl BitString {
     /// `len` is clamped to `self.bit_len()` — a larger value is a no-op.
     #[inline]
     pub fn truncate(&mut self, len: usize) {
+        self.truncate_inner::<true>(len);
+    }
+
+    #[inline]
+    pub(super) fn truncate_inner<const SHRINK: bool>(&mut self, len: usize) {
         let len = len.min(self.bit_len);
 
         if len == self.bit_len {
@@ -19,7 +24,11 @@ impl BitString {
 
         let words = word_len(len);
         if words < self.words.len() {
-            self.truncate_words(words);
+            if SHRINK {
+                self.truncate_words(words);
+            } else {
+                self.words.truncate(words);
+            }
         }
 
         self.words.mask_unused_bits(len);

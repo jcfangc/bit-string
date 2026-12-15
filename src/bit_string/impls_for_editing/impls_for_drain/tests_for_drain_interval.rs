@@ -92,6 +92,21 @@ fn assign_drains_entire_bit_string() {
 }
 
 #[test]
+fn assign_reuses_storage_when_draining_to_the_end() {
+    let input = BitString::ones(130);
+    for (start, end) in [(0, 130), (63, 130), (64, 130), (65, 131)] {
+        let mut bits = input.clone();
+        let buffer = bits.words.as_ptr();
+        let capacity = bits.words.capacity();
+        bits.drain_interval_assign(iv(start, end));
+
+        assert_eq!(bits, BitString::ones(start));
+        assert_eq!(bits.words.as_ptr(), buffer);
+        assert_eq!(bits.words.capacity(), capacity);
+    }
+}
+
+#[test]
 fn assign_drains_across_word_boundary() {
     let mut bits = BitString::zeros(130);
 
