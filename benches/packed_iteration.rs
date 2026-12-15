@@ -83,3 +83,21 @@ macro_rules! define_case {
 }
 
 crate::for_each_packed_bench_case!(define_case);
+
+mod packed_skip {
+    use super::*;
+
+    #[divan::bench(args = [1, 4096])]
+    fn nth(bencher: Bencher, skip: usize) {
+        let owner = packed::<3>(&codes(3, skip + 2));
+        let view = owner.as_packed_str().slice_from(1);
+        bencher.bench(|| black_box(black_box(view).iter().nth(black_box(skip))));
+    }
+
+    #[divan::bench(args = [1, 4096])]
+    fn nth_back(bencher: Bencher, skip: usize) {
+        let owner = packed::<3>(&codes(3, skip + 2));
+        let view = owner.as_packed_str().slice_from(1);
+        bencher.bench(|| black_box(black_box(view).iter().nth_back(black_box(skip))));
+    }
+}
