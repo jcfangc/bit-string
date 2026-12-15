@@ -10,7 +10,6 @@ where
 {
     pub fn iter(&self) -> Iter<'ps, C, BITS> {
         let char_len = self.char_len();
-        let bit_start = self.bits.start();
         let front_cursor = if char_len == 0 {
             FrontCursor {
                 pending_bits: 0,
@@ -18,14 +17,7 @@ where
                 next_word_index: 0,
             }
         } else {
-            let word_index = bit_start / WORD_BITS;
-            let bit_offset = bit_start % WORD_BITS;
-            let first_word = self.bits.source().words()[word_index];
-            FrontCursor {
-                pending_bits: first_word >> bit_offset,
-                pending_bit_count: WORD_BITS - bit_offset,
-                next_word_index: word_index + 1,
-            }
+            FrontCursor::at(self.bits.source().words(), self.bits.start())
         };
 
         Iter {
@@ -47,6 +39,19 @@ struct FrontCursor {
     // For a non-empty iterator, with `Iter::front` and the view start:
     // `view.bits.start() + front * BITS + pending_bit_count`
     // equals `next_word_index * WORD_BITS`.
+}
+
+impl FrontCursor {
+    #[inline]
+    fn at(words: &[u64], bit_start: usize) -> Self {
+        let word_index = bit_start / WORD_BITS;
+        let bit_offset = bit_start % WORD_BITS;
+        Self {
+            pending_bits: words[word_index] >> bit_offset,
+            pending_bit_count: WORD_BITS - bit_offset,
+            next_word_index: word_index + 1,
+        }
+    }
 }
 
 pub struct Iter<'ps, C, const BITS: u8>
@@ -104,6 +109,19 @@ where
         Some(character)
     }
 
+    fn nth(&mut self, n: usize) -> Option<C> {
+        if n >= self.back - self.front {
+            self.front = self.back;
+            return None;
+        }
+        if n != 0 {
+            self.front += n;
+            let bit_start = self.view.bits.start() + self.front * usize::from(BITS);
+            self.front_cursor = FrontCursor::at(self.view.bits.source().words(), bit_start);
+        }
+        self.next()
+    }
+
     fn size_hint(&self) -> (usize, Option<usize>) {
         let len = self.back - self.front;
         (len, Some(len))
@@ -121,6 +139,15 @@ where
             self.back -= 1;
             self.view.get(self.back)
         }
+    }
+
+    fn nth_back(&mut self, n: usize) -> Option<C> {
+        if n >= self.back - self.front {
+            self.back = self.front;
+            return None;
+        }
+        self.back -= n;
+        self.next_back()
     }
 }
 
