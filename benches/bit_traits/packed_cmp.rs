@@ -48,3 +48,37 @@ mod cmp_cases {
 
     crate::for_each_packed_trait_bench_case!(define_case);
 }
+
+mod packed_cmp_prefix {
+    use super::*;
+
+    fn compare(bencher: Bencher, len: usize, mismatch: usize, offset_left: bool) {
+        let left_codes = codes(3, len);
+        let mut right_codes = left_codes.clone();
+        right_codes[mismatch] ^= 1;
+        let left_owner = if offset_left {
+            packed_cmp_offset::<3>(&left_codes)
+        } else {
+            packed::<3>(&left_codes)
+        };
+        let right_owner = packed::<3>(&right_codes);
+        let left = left_owner.as_packed_str().slice_from(usize::from(offset_left));
+        let right = right_owner.as_packed_str();
+        bencher.bench(|| black_box(black_box(left).cmp(&black_box(right))));
+    }
+
+    #[divan::bench]
+    fn first_short(bencher: Bencher) {
+        compare(bencher, 16, 0, false);
+    }
+
+    #[divan::bench]
+    fn last_aligned(bencher: Bencher) {
+        compare(bencher, 4097, 4096, false);
+    }
+
+    #[divan::bench]
+    fn last_mixed_alignment(bencher: Bencher) {
+        compare(bencher, 4097, 4096, true);
+    }
+}

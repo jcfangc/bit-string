@@ -8,7 +8,7 @@ use core::cmp::Ordering;
 
 use crate::{SMALL_WORDS, WORD_BITS};
 
-/// Returns `Some(Ordering)` at the first differing word, or `None` when all
+/// Returns the index and ordering of the first differing bit, or `None` when all
 /// `count` shifted windows match `other`.
 #[inline]
 pub(super) fn cmp_unaligned_words(
@@ -16,7 +16,7 @@ pub(super) fn cmp_unaligned_words(
     other: &[u64],
     count: usize,
     shift: usize,
-) -> Option<Ordering> {
+) -> Option<(usize, Ordering)> {
     debug_assert!(shift > 0 && shift < WORD_BITS);
 
     if count < SMALL_WORDS {

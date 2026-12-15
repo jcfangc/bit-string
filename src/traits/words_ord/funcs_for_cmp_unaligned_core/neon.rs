@@ -13,7 +13,7 @@ pub(super) unsafe fn cmp_unaligned(
     other: &[u64],
     len: usize,
     shift: usize,
-) -> Option<Ordering> {
+) -> Option<(usize, Ordering)> {
     let neg_shift = unsafe { vdupq_n_s64(-(shift as i64)) };
     let pos_shift = unsafe { vdupq_n_s64((WORD_BITS - shift) as i64) };
     let mut i = 0;
@@ -27,18 +27,18 @@ pub(super) unsafe fn cmp_unaligned(
         let cmp = unsafe { vceqq_u64(window, expected) };
         if unsafe { vgetq_lane_u64(cmp, 0) } == 0 {
             let sw = (src[i] >> shift) | (src[i + 1] << (WORD_BITS - shift));
-            return Some(WordOrd::bitwise_cmp(sw, other[i]));
+            return Some(sw.first_differing_bit(other[i], i * crate::WORD_BITS));
         }
         if unsafe { vgetq_lane_u64(cmp, 1) } == 0 {
             let sw = (src[i + 1] >> shift) | (src[i + 2] << (WORD_BITS - shift));
-            return Some(WordOrd::bitwise_cmp(sw, other[i + 1]));
+            return Some(sw.first_differing_bit(other[i + 1], (i + 1) * crate::WORD_BITS));
         }
         i += 2;
     }
     while i < len {
         let sw = (src[i] >> shift) | (src[i + 1] << (WORD_BITS - shift));
         if sw != other[i] {
-            return Some(WordOrd::bitwise_cmp(sw, other[i]));
+            return Some(sw.first_differing_bit(other[i], i * crate::WORD_BITS));
         }
         i += 1;
     }

@@ -3,8 +3,8 @@ use core::cmp::Ordering;
 /// Word-level lexicographic comparison on `[u64]` backing storage.
 ///
 /// Compares `full_words` logical haystack words with `needle` from index 0
-/// upward (LSB-first bit order within each word). Returns `Some(Ordering)` at
-/// the first differing word, or `None` when all logical words are identical.
+/// upward (LSB-first bit order within each word). Returns the index and
+/// ordering of the first differing bit, or `None` when all words match.
 ///
 /// `needle` is word-aligned. `self` may have a non-zero physical start shift,
 /// in which case each logical word is reconstructed as a shifted window
@@ -24,12 +24,12 @@ pub(crate) trait WordsOrd {
     /// When `HS_WORD_ALIGNED` is `true`, `haystack_shift == 0` is
     /// guaranteed and the aligned backend is used unconditionally.
     /// When it is `false`, no alignment guarantee is made.
-    fn cmp_words<const HS_WORD_ALIGNED: bool>(
+    fn first_differing_bit<const HS_WORD_ALIGNED: bool>(
         &self,
         needle: &[u64],
         full_words: usize,
         haystack_shift: usize,
-    ) -> Option<Ordering>;
+    ) -> Option<(usize, Ordering)>;
 }
 
 pub(crate) mod funcs_for_cmp_aligned_core;

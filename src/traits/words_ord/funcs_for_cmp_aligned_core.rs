@@ -2,13 +2,17 @@ use core::cmp::Ordering;
 
 use crate::SMALL_WORDS;
 
-/// Returns `Some(Ordering)` if the first `count` aligned words of `src`
-/// and `other` differ, otherwise `None` (all equal).
+/// Returns the index and ordering of the first differing bit among the
+/// first `count` aligned words, or `None` if they match.
 ///
 /// Dispatches to the best available SIMD backend at compile time.
 /// Short inputs fall back to scalar.
 #[inline]
-pub(super) fn cmp_aligned_words(src: &[u64], other: &[u64], count: usize) -> Option<Ordering> {
+pub(super) fn cmp_aligned_words(
+    src: &[u64],
+    other: &[u64],
+    count: usize,
+) -> Option<(usize, Ordering)> {
     if count < SMALL_WORDS {
         return scalar::cmp_aligned(src, other, count);
     }
