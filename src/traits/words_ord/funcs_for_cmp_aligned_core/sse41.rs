@@ -8,7 +8,11 @@ use core::arch::x86::{__m128i, _mm_cmpeq_epi64, _mm_loadu_si128, _mm_movemask_ep
 use core::arch::x86_64::{__m128i, _mm_cmpeq_epi64, _mm_loadu_si128, _mm_movemask_epi8};
 
 #[target_feature(enable = "sse4.1")]
-pub(super) unsafe fn cmp_aligned(src: &[u64], other: &[u64], len: usize) -> Option<Ordering> {
+pub(super) unsafe fn cmp_aligned(
+    src: &[u64],
+    other: &[u64],
+    len: usize,
+) -> Option<(usize, Ordering)> {
     let mut i = 0;
     while i + 2 <= len {
         let a = unsafe { _mm_loadu_si128(src.as_ptr().add(i).cast::<__m128i>()) };
@@ -19,13 +23,15 @@ pub(super) unsafe fn cmp_aligned(src: &[u64], other: &[u64], len: usize) -> Opti
             // Each lane is 8 bytes → 8 high bits.  The first zero byte
             // tells us which lane differs.
             let lane = mask.trailing_ones() as usize / 8;
-            return Some(WordOrd::bitwise_cmp(src[i + lane], other[i + lane]));
+            return Some(
+                src[i + lane].first_differing_bit(other[i + lane], (i + lane) * crate::WORD_BITS),
+            );
         }
         i += 2;
     }
     while i < len {
         if src[i] != other[i] {
-            return Some(WordOrd::bitwise_cmp(src[i], other[i]));
+            return Some(src[i].first_differing_bit(other[i], i * crate::WORD_BITS));
         }
         i += 1;
     }

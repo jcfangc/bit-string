@@ -20,7 +20,7 @@ pub(super) unsafe fn cmp_unaligned(
     other: &[u64],
     len: usize,
     shift: usize,
-) -> Option<Ordering> {
+) -> Option<(usize, Ordering)> {
     let count_lo = unsafe { _mm_set1_epi64x(shift as i64) };
     let count_hi = unsafe { _mm_set1_epi64x((WORD_BITS - shift) as i64) };
     let mut i = 0;
@@ -37,14 +37,14 @@ pub(super) unsafe fn cmp_unaligned(
         if mask != 0xFFFF {
             let lane = mask.trailing_ones() as usize / 8;
             let sw = (src[i + lane] >> shift) | (src[i + lane + 1] << (WORD_BITS - shift));
-            return Some(WordOrd::bitwise_cmp(sw, other[i + lane]));
+            return Some(sw.first_differing_bit(other[i + lane], (i + lane) * crate::WORD_BITS));
         }
         i += 2;
     }
     while i < len {
         let sw = (src[i] >> shift) | (src[i + 1] << (WORD_BITS - shift));
         if sw != other[i] {
-            return Some(WordOrd::bitwise_cmp(sw, other[i]));
+            return Some(sw.first_differing_bit(other[i], i * crate::WORD_BITS));
         }
         i += 1;
     }

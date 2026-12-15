@@ -6,16 +6,30 @@ use crate::traits::*;
 use crate::{WORD_BITS, low_mask};
 use core::cmp::Ordering;
 
-impl<'bs> BitStr<'bs> {
-    /// `cmp` with compile-time alignment signals.
+impl BitStr<'_> {
     #[inline]
     pub(crate) fn cmp_inner<const HS_WORD_ALIGNED: bool, const ND_WORD_ALIGNED: bool>(
         &self,
-        other: &BitStr<'bs>,
+        other: &BitStr<'_>,
     ) -> Ordering {
+        match self.first_differing_bit_inner::<HS_WORD_ALIGNED, ND_WORD_ALIGNED>(other) {
+            Some((_, ordering)) => ordering,
+            None => self.bit_len.cmp(&other.bit_len),
+        }
+    }
+
+    /// Finds the first differing bit in the common portion of the views.
+    #[inline]
+    pub(super) fn first_differing_bit_inner<
+        const HS_WORD_ALIGNED: bool,
+        const ND_WORD_ALIGNED: bool,
+    >(
+        &self,
+        other: &BitStr<'_>,
+    ) -> Option<(usize, Ordering)> {
         let common = self.bit_len.min(other.bit_len);
         if common == 0 {
-            return self.bit_len.cmp(&other.bit_len);
+            return None;
         }
         let hs_words = self.source.words();
         let nd_words = other.source.words();
@@ -29,18 +43,20 @@ impl<'bs> BitStr<'bs> {
             let nd_slice = &nd_words[nd_base / WORD_BITS..];
             let hs_slice = &hs_words[hs_base / WORD_BITS..];
             let ok = if HS_WORD_ALIGNED {
-                hs_slice.cmp_words::<true>(nd_slice, full, 0)
+                hs_slice.first_differing_bit::<true>(nd_slice, full, 0)
             } else {
-                hs_slice.cmp_words::<false>(nd_slice, full, hs_base % WORD_BITS)
+                hs_slice.first_differing_bit::<false>(nd_slice, full, hs_base % WORD_BITS)
             };
-            if let Some(ord) = ok {
-                return ord;
+            if ok.is_some() {
+                return ok;
             }
         } else if HS_WORD_ALIGNED || hs_base % WORD_BITS == 0 {
             let hs_slice = &hs_words[hs_base / WORD_BITS..];
             let nd_slice = &nd_words[nd_base / WORD_BITS..];
-            if let Some(ord) = nd_slice.cmp_words::<false>(hs_slice, full, nd_base % WORD_BITS) {
-                return ord.reverse();
+            if let Some((index, ordering)) =
+                nd_slice.first_differing_bit::<false>(hs_slice, full, nd_base % WORD_BITS)
+            {
+                return Some((index, ordering.reverse()));
             }
         } else {
             for i in 0..full {
@@ -48,7 +64,7 @@ impl<'bs> BitStr<'bs> {
                 let a = hs_words.read_word_at::<false>(hs_base + pos);
                 let b = nd_words.read_word_at::<false>(nd_base + pos);
                 if a != b {
-                    return a.bitwise_cmp(b);
+                    return Some(a.first_differing_bit(b, pos));
                 }
             }
         }
@@ -59,9 +75,9 @@ impl<'bs> BitStr<'bs> {
             let a = hs_words.read_word_at::<HS_WORD_ALIGNED>(hs_base + pos) & mask;
             let b = nd_words.read_word_at::<ND_WORD_ALIGNED>(nd_base + pos) & mask;
             if a != b {
-                return a.bitwise_cmp(b);
+                return Some(a.first_differing_bit(b, pos));
             }
         }
-        self.bit_len.cmp(&other.bit_len)
+        None
     }
 }
