@@ -5,6 +5,11 @@ impl<'ps, C, const BITS: u8> PackedStr<'ps, C, BITS>
 where
     C: PackedChar<BITS>,
 {
+    #[inline]
+    pub(crate) fn bit_view(&self) -> BitStr<'ps> {
+        self.bits
+    }
+
     pub fn char_len(&self) -> usize {
         self.bits.bit_len() / usize::from(BITS)
     }
