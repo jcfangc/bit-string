@@ -1,19 +1,13 @@
 //! SA-IS with native-width text positions for inputs too large for u32 keys.
 
-use super::{Index, bucket_bounds, classify, code_at, sais_with_buckets};
+use super::{Index, bucket_bounds, classify, packed_symbols, sais_with_buckets};
 use crate::{BitStr, BitString};
 use alloc::vec::Vec;
 
 pub(super) fn build<const BITS: u8>(bits: BitStr<'_>) -> Vec<usize> {
     let width = usize::from(BITS);
     let len = bits.bit_len() / width;
-    let symbol = |i| {
-        if i == len {
-            0
-        } else {
-            usize::from(code_at::<BITS>(bits, i)) + 1
-        }
-    };
+    let symbol = packed_symbols::<BITS>(bits);
     let classification = if BITS <= 4 {
         super::classify::classify_packed::<BITS, usize>(bits)
     } else {

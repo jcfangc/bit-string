@@ -3,14 +3,15 @@ use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
 use core::arch::x86_64::*;
 
-use super::{compact, lane_mask};
+use crate::lane_ones;
+use crate::traits::WordCodes;
 
 #[target_feature(enable = "sse4.1")]
 pub(super) unsafe fn compare<const BITS: u8>(
     left: &[u64; 4],
     right: &[u64; 4],
 ) -> ([u64; 4], [u64; 4]) {
-    let low = lane_mask::<BITS>();
+    let low = const { lane_ones(BITS as usize) };
     let high = low << (BITS - 1);
     let mut l = [0u64; 4];
     let mut e = [0u64; 4];
@@ -70,21 +71,8 @@ pub(super) unsafe fn compare<const BITS: u8>(
         (l, e)
     } else {
         (
-            l.map(|flags| compact::<BITS>(flags, high)),
-            e.map(|flags| compact::<BITS>(flags, high)),
+            l.map(WordCodes::compact_code_flags::<BITS>),
+            e.map(WordCodes::compact_code_flags::<BITS>),
         )
-    }
-}
-
-#[target_feature(enable = "sse4.1")]
-pub(super) unsafe fn append_positions(dst: *mut u32, base: u32, mask: u8) {
-    // SAFETY: the caller provides eight writable output slots.
-    unsafe {
-        let indices = super::extract::POSITIONS[mask as usize].as_ptr();
-        let base = _mm_set1_epi32(base as i32);
-        for i in [0, 4] {
-            let values = _mm_loadu_si128(indices.add(i).cast());
-            _mm_storeu_si128(dst.add(i).cast(), _mm_add_epi32(values, base));
-        }
     }
 }

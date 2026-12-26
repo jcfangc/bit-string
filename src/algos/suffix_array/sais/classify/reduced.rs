@@ -3,25 +3,9 @@
 
 use alloc::vec;
 
-use crate::{BitString, WORD_BITS, word_len};
+use crate::{WORD_BITS, word_len};
 
-use super::{
-    Classification,
-    packed::{extract, propagate},
-};
-
-#[cfg(all(
-    any(target_arch = "x86", target_arch = "x86_64"),
-    any(test, target_feature = "avx2")
-))]
-mod avx2;
-#[cfg(all(target_arch = "aarch64", any(test, target_feature = "neon")))]
-mod neon;
-#[cfg(all(
-    any(target_arch = "x86", target_arch = "x86_64"),
-    any(test, all(target_feature = "sse4.1", not(target_feature = "avx2")))
-))]
-mod sse41;
+use super::{Classification, finish_batched, propagate};
 
 /// Reduced names and their counts fit in u32. Widen the histogram only
 /// once, after accumulating all names. Across 101 reduced texts on a Xeon
@@ -51,13 +35,7 @@ pub(in crate::algos::suffix_array::sais) fn classify(
         end = start;
     }
 
-    let s_type = BitString::from_owned_words(words, len).unwrap();
-    let lms = extract::collect(&s_type);
-    Classification {
-        s_type,
-        lms,
-        counts,
-    }
+    finish_batched(words, len, counts)
 }
 
 #[inline]
@@ -86,19 +64,22 @@ fn compare(a: &[u32], b: &[u32]) -> (u64, u64) {
         return unsafe { neon::compare(a, b) };
     }
     #[allow(unreachable_code)]
-    scalar(a, b)
+    scalar::compare(a, b)
 }
 
-#[inline]
-fn scalar(a: &[u32], b: &[u32]) -> (u64, u64) {
-    let mut lt = 0;
-    let mut eq = 0;
-    for (i, (&a, &b)) in a.iter().zip(b).enumerate() {
-        lt |= u64::from(a < b) << i;
-        eq |= u64::from(a == b) << i;
-    }
-    (lt, eq)
-}
+#[cfg(all(
+    any(target_arch = "x86", target_arch = "x86_64"),
+    any(test, target_feature = "avx2")
+))]
+mod avx2;
+#[cfg(all(target_arch = "aarch64", any(test, target_feature = "neon")))]
+mod neon;
+mod scalar;
+#[cfg(all(
+    any(target_arch = "x86", target_arch = "x86_64"),
+    any(test, all(target_feature = "sse4.1", not(target_feature = "avx2")))
+))]
+mod sse41;
 
 #[cfg(test)]
 mod tests_for_backend_equivalence;

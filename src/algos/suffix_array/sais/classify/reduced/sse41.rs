@@ -24,7 +24,7 @@ pub(super) unsafe fn compare(a: &[u32], b: &[u32]) -> (u64, u64) {
         }
     }
     if end != a.len() {
-        let (l, e) = scalar(&a[end..], &b[end..]);
+        let (l, e) = scalar::compare(&a[end..], &b[end..]);
         lt |= l << end;
         eq |= e << end;
     }

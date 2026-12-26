@@ -1,13 +1,31 @@
-//! Name LMS substrings by sorting compact keys and refining ties.
+//! Order LMS suffixes directly or name their substrings and sort the reduced text.
 
-use crate::{BitStr, low_mask};
+use crate::{BitStr, code_mask, low_mask};
 use alloc::{vec, vec::Vec};
 
 use super::compact::sort_compact;
 
 mod direct;
-pub(super) mod suffixes;
-pub(super) use direct::representatives;
+mod suffixes;
+
+/// A packed prefix can settle the order of whole LMS suffixes. On a
+/// tie that exceeds the comparison budget, name the LMS substrings
+/// instead. Repeated names need the order of the remaining names too.
+pub(super) fn order<const BITS: u8>(bits: BitStr<'_>, lms: &mut Vec<u32>, rows: &mut [u32]) {
+    let len = lms.len();
+    if !suffixes::try_sort::<BITS>(bits, lms, rows) {
+        let (names, count) = direct::representatives::<BITS>(bits, lms, rows);
+        if count < len {
+            let mut order = super::reduced::sort(&names, count);
+            for i in &mut order {
+                *i = lms[*i as usize];
+            }
+            *lms = order;
+            return;
+        }
+    }
+    lms.copy_from_slice(&rows[..len]);
+}
 
 // LSD-packed source word -> lexicographic key with an extra bit per code.
 // Global sentinel is zero, real symbols are shifted by one, and the LMS
@@ -34,18 +52,6 @@ fn key<const BITS: u8>(
     value
 }
 
-#[cfg(all(target_arch = "x86_64", target_feature = "bmi2"))]
-const fn digit_ones<const BITS: u8>() -> u64 {
-    let width = BITS as usize + 1;
-    let mut mask = 0;
-    let mut shift = 0;
-    while shift + width <= 64 {
-        mask |= 1 << shift;
-        shift += width;
-    }
-    mask
-}
-
 #[inline]
 fn encoded_codes<const BITS: u8>(bits: BitStr<'_>, position: usize, real: usize) -> u64 {
     let width = usize::from(BITS);
@@ -54,25 +60,28 @@ fn encoded_codes<const BITS: u8>(bits: BitStr<'_>, position: usize, real: usize)
     }
     #[cfg(all(target_arch = "x86_64", target_feature = "bmi2"))]
     if BITS == 7 {
-        // A seven-bit code plus its carry bit fills one byte. Deposit
-        // before reversing the byte order and discard unused digits.
+        use crate::traits::WordCodes;
+
+        // Each seven-bit code has a spare carry bit after expansion.
+        // Adding one before reversal cannot carry into the next byte.
         let raw = bits.get_chunk(position * width);
         // SAFETY: BMI2 is enabled at compile time.
         let bytes = unsafe { core::arch::x86_64::_pdep_u64(raw, 0x7f7f_7f7f_7f7f_7f7f) };
-        return (bytes.swap_bytes() + digit_ones::<7>()) >> (64 - real * 8);
+        let names = bytes + const { crate::lane_ones(8) };
+        return names.reverse_codes::<8>(real);
     }
     #[cfg(all(target_arch = "x86_64", target_feature = "bmi2"))]
     if matches!(BITS, 1 | 2 | 4 | 8) {
         let ordered = super::compact::prefix_key::<BITS>(bits, position, real);
-        let ones = digit_ones::<BITS>();
-        let fields = ones * ((1u64 << width) - 1);
+        let ones = const { crate::lane_ones(BITS as usize + 1) };
+        let fields = ones * u64::from(code_mask::<BITS>());
         // SAFETY: BMI2 is enabled at compile time. Each carry from +1
         // fits in its own expanded digit, including the largest code.
         let expanded = unsafe { core::arch::x86_64::_pdep_u64(ordered, fields) };
         return expanded + (ones & low_mask(real * (width + 1)));
     }
     let mut word = bits.get_chunk(position * width);
-    let mask = (1u64 << width) - 1;
+    let mask = u64::from(code_mask::<BITS>());
     let mut value = 0;
     for _ in 0..real {
         value = (value << (width + 1)) | ((word & mask) + 1);

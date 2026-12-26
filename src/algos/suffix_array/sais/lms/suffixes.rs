@@ -7,11 +7,7 @@ use alloc::vec;
 /// A successful sort already has the final LMS suffix order, so SA-IS can
 /// proceed straight to its last induction. A failed sort leaves the source
 /// LMS list intact for ordinary naming and recursion.
-pub(in crate::algos::suffix_array::sais) fn try_sort<const BITS: u8>(
-    bits: BitStr<'_>,
-    lms: &[u32],
-    rows: &mut [u32],
-) -> bool {
+pub(super) fn try_sort<const BITS: u8>(bits: BitStr<'_>, lms: &[u32], rows: &mut [u32]) -> bool {
     let n = bits.bit_len() / BITS as usize;
     let real = lms.len() - 1;
     rows[0] = n as u32;

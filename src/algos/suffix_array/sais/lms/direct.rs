@@ -9,7 +9,7 @@ use super::{sort_and_name, sort_groups};
 /// character. The top set bit distinguishes lengths even with trailing zeros.
 /// On a cache collision we sort one more representative. The sorting pass
 /// assigns equal names even to duplicates that missed the cache.
-pub(in crate::algos::suffix_array::sais) fn representatives<const BITS: u8>(
+pub(super) fn representatives<const BITS: u8>(
     bits: BitStr<'_>,
     lms: &[u32],
     rows: &mut [u32],

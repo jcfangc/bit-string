@@ -1,5 +1,5 @@
 use super::*;
-use crate::extract_code_unchecked;
+use crate::traits::WordsCodes;
 
 impl<C, const BITS: u8> PackedString<C, BITS>
 where
@@ -35,7 +35,7 @@ where
         // `(index + 1) * BITS <= self.bits.bit_len()`, so this character's
         // complete range lies in the owned packed bit range. Its first word,
         // and the next word if it crosses a boundary, are therefore present.
-        let code = unsafe { extract_code_unchecked::<BITS>(self.bits.words(), 0, index) };
+        let code = unsafe { self.bits.words().read_code_at_unchecked::<BITS>(0, index) };
         Some(C::from_code(code).expect("PackedChar rejected a code it previously produced"))
     }
 

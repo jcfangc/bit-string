@@ -19,7 +19,7 @@ fn prefix_and_name_keys_match_scalar_across_word_boundaries() {
                 for count in 1..=64 / (width + 1) {
                     let pos = start + count - 1;
                     let code = if pos < len {
-                        u64::from(crate::algos::code_at::<BITS>(bits, pos))
+                        bits.get_chunk(pos * width) & crate::low_mask(width)
                     } else {
                         0
                     };

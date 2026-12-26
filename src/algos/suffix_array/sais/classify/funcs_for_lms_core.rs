@@ -3,7 +3,7 @@
 use crate::BitString;
 use alloc::vec::Vec;
 
-use super::super::lms_masks;
+use super::lms_masks;
 
 const fn positions() -> [[u32; 8]; 256] {
     let mut table = [[0; 8]; 256];
@@ -21,9 +21,9 @@ const fn positions() -> [[u32; 8]; 256] {
     table
 }
 
-pub(super) static POSITIONS: [[u32; 8]; 256] = positions();
+static POSITIONS: [[u32; 8]; 256] = positions();
 
-pub(in crate::algos::suffix_array::sais::classify) fn collect(types: &BitString) -> Vec<u32> {
+pub(super) fn collect(types: &BitString) -> Vec<u32> {
     let count: usize = lms_masks(types)
         .map(|mask| mask.count_ones() as usize)
         .sum();
@@ -60,7 +60,7 @@ unsafe fn append(dst: *mut u32, base: u32, mask: u8) {
     ))]
     {
         // SAFETY: enabled at compile time; the caller provides eight slots.
-        return unsafe { super::avx2::append_positions(dst, base, mask) };
+        return unsafe { avx2::append_positions(dst, base, mask) };
     }
     #[cfg(all(
         any(target_arch = "x86", target_arch = "x86_64"),
@@ -69,19 +69,33 @@ unsafe fn append(dst: *mut u32, base: u32, mask: u8) {
     ))]
     {
         // SAFETY: enabled at compile time; the caller provides eight slots.
-        return unsafe { super::sse41::append_positions(dst, base, mask) };
+        return unsafe { sse41::append_positions(dst, base, mask) };
     }
     #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
     {
         // SAFETY: enabled at compile time; the caller provides eight slots.
-        return unsafe { super::neon::append_positions(dst, base, mask) };
+        return unsafe { neon::append_positions(dst, base, mask) };
     }
     #[allow(unreachable_code)]
-    for (i, &offset) in POSITIONS[mask as usize][..mask.count_ones() as usize]
-        .iter()
-        .enumerate()
-    {
-        // SAFETY: the caller provides at least eight writable slots.
-        unsafe { dst.add(i).write(base + offset) };
+    // SAFETY: The caller reserves eight writable slots.
+    unsafe {
+        scalar::append_positions(dst, base, mask)
     }
 }
+
+#[cfg(all(
+    any(target_arch = "x86", target_arch = "x86_64"),
+    any(test, target_feature = "avx2")
+))]
+mod avx2;
+#[cfg(all(target_arch = "aarch64", any(test, target_feature = "neon")))]
+mod neon;
+mod scalar;
+#[cfg(all(
+    any(target_arch = "x86", target_arch = "x86_64"),
+    any(test, all(target_feature = "sse4.1", not(target_feature = "avx2")))
+))]
+mod sse41;
+
+#[cfg(test)]
+mod tests_for_backend_equivalence;

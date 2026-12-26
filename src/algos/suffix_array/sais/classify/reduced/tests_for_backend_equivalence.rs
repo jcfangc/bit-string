@@ -24,7 +24,7 @@ fn masks_and_classification_agree_with_scalar() {
                     _ => v.wrapping_sub(1),
                 })
                 .collect();
-            let expected = scalar(&a, &b);
+            let expected = scalar::compare(&a, &b);
             assert_eq!(compare(&a, &b), expected);
             #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
             {

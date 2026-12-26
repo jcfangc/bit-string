@@ -3,7 +3,8 @@ use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
 use core::arch::x86_64::*;
 
-use super::{compact, lane_mask};
+use crate::lane_ones;
+use crate::traits::WordCodes;
 
 #[target_feature(enable = "avx2")]
 pub(super) unsafe fn compare<const BITS: u8>(
@@ -26,7 +27,7 @@ pub(super) unsafe fn compare<const BITS: u8>(
                 core::array::from_fn(|i| ((eq >> (8 * i)) & 255) as u64),
             );
         }
-        let low = lane_mask::<BITS>();
+        let low = const { lane_ones(BITS as usize) };
         let high = low << (BITS - 1);
         let lo = _mm256_set1_epi64x(low as i64);
         let hi = _mm256_set1_epi64x(high as i64);
@@ -51,18 +52,8 @@ pub(super) unsafe fn compare<const BITS: u8>(
         _mm256_storeu_si256(l.as_mut_ptr().cast(), lt);
         _mm256_storeu_si256(e.as_mut_ptr().cast(), eq);
         (
-            l.map(|flags| compact::<BITS>(flags, high)),
-            e.map(|flags| compact::<BITS>(flags, high)),
+            l.map(WordCodes::compact_code_flags::<BITS>),
+            e.map(WordCodes::compact_code_flags::<BITS>),
         )
-    }
-}
-
-#[target_feature(enable = "avx2")]
-pub(super) unsafe fn append_positions(dst: *mut u32, base: u32, mask: u8) {
-    // SAFETY: the caller provides eight writable output slots.
-    unsafe {
-        let indices = _mm256_loadu_si256(super::extract::POSITIONS[mask as usize].as_ptr().cast());
-        let positions = _mm256_add_epi32(indices, _mm256_set1_epi32(base as i32));
-        _mm256_storeu_si256(dst.cast(), positions);
     }
 }

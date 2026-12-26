@@ -1,6 +1,6 @@
 //! Fixed-width integer radix sorting on rows that also carry their index.
 
-use crate::{BitStr, low_mask};
+use crate::{BitStr, low_mask, traits::WordCodes};
 use alloc::{vec, vec::Vec};
 
 /// Put the first symbol in the most significant digit of a fixed-width
@@ -8,34 +8,8 @@ use alloc::{vec, vec::Vec};
 /// suffix from real trailing zeros using the length stored with the key.
 #[inline]
 pub(super) fn prefix_key<const BITS: u8>(bits: BitStr<'_>, position: usize, count: usize) -> u64 {
-    let width = BITS as usize;
-    let span = count * width;
-    debug_assert!((1..=64).contains(&span));
-    let raw = bits.get_chunk(position * width);
-    match BITS {
-        1 => raw.reverse_bits() >> (64 - span),
-        2 => {
-            let reversed = raw.reverse_bits();
-            (((reversed & 0x5555_5555_5555_5555) << 1) | ((reversed & 0xaaaa_aaaa_aaaa_aaaa) >> 1))
-                >> (64 - span)
-        }
-        4 => {
-            let reversed = raw.swap_bytes();
-            (((reversed & 0x0f0f_0f0f_0f0f_0f0f) << 4) | ((reversed & 0xf0f0_f0f0_f0f0_f0f0) >> 4))
-                >> (64 - span)
-        }
-        8 => raw.swap_bytes() >> (64 - span),
-        _ => {
-            let mask = (1u64 << BITS) - 1;
-            let mut key = 0;
-            let mut word = raw;
-            for _ in 0..count {
-                key = (key << BITS) | (word & mask);
-                word >>= BITS;
-            }
-            key
-        }
-    }
+    bits.get_chunk(position * BITS as usize)
+        .reverse_codes::<BITS>(count)
 }
 
 pub(super) fn sort_compact(rows: &mut [u64], index_bits: u32, scratch: &mut [u64]) {

@@ -15,7 +15,7 @@
 //! for this constructor and byte-encoded for libsais. These measurements
 //! cover construction through the returned offsets, excluding input setup.
 
-use crate::algos::code_at;
+use crate::traits::WordsCodes;
 use crate::{BitStr, BitString};
 use alloc::{vec, vec::Vec};
 
@@ -37,6 +37,21 @@ fn packed_row_count(len: usize) -> Option<u32> {
         "suffix array exceeds the maximum allocation size"
     );
     u32::try_from(len + 1).ok()
+}
+
+/// Map a packed code to its SA-IS bucket. The virtual sentinel alone
+/// occupies bucket zero, leaving even an all-zero code distinguishable.
+#[inline]
+fn packed_symbols<const BITS: u8>(bits: BitStr<'_>) -> impl Fn(usize) -> usize + '_ {
+    let len = bits.bit_len() / usize::from(BITS);
+    let start = bits.start();
+    move |i| {
+        if i == len {
+            0
+        } else {
+            usize::from(bits.source().words().read_code_at::<BITS>(start, i)) + 1
+        }
+    }
 }
 
 pub(super) fn build_rows<const BITS: u8>(bits: BitStr<'_>) -> Vec<usize> {
@@ -61,17 +76,17 @@ pub(super) fn build_rows<const BITS: u8>(bits: BitStr<'_>) -> Vec<usize> {
         mut lms, counts, ..
     } = classify::packed::selected::<BITS>(bits);
     let rows = if lms.len() == 1 {
-        single_lms(row_count as usize, |i| {
-            if i == len {
-                0
-            } else {
-                usize::from(code_at::<BITS>(bits, i)) + 1
-            }
-        })
+        single_lms(row_count as usize, packed_symbols::<BITS>(bits))
     } else {
         let mut rows = vec![0; row_count as usize];
-        order_lms::<BITS>(bits, &mut lms, &mut rows);
-        let code = |i| induction::predecessor::<BITS>(bits, i);
+        lms::order::<BITS>(bits, &mut lms, &mut rows);
+        // Induction visits unrelated positions in suffix order. Avoid the
+        // unpredictable branch on whether a code crosses a word boundary.
+        let code = |i| {
+            bits.source()
+                .words()
+                .read_code_branchless::<BITS>(bits.start(), i)
+        };
         if sparse {
             induction::by_bucket::<true>(code, &counts, &lms, &mut rows);
         } else {
@@ -80,25 +95,6 @@ pub(super) fn build_rows<const BITS: u8>(bits: BitStr<'_>) -> Vec<usize> {
         rows
     };
     rows.into_iter().map(|i| i as usize).collect()
-}
-
-/// A packed prefix can settle the order of whole LMS suffixes. On a
-/// tie that exceeds the comparison budget, name the LMS substrings
-/// instead. Repeated names need the order of the remaining names too.
-fn order_lms<const BITS: u8>(bits: BitStr<'_>, lms: &mut Vec<u32>, rows: &mut [u32]) {
-    let len = lms.len();
-    if !lms::suffixes::try_sort::<BITS>(bits, lms, rows) {
-        let (names, count) = lms::representatives::<BITS>(bits, lms, rows);
-        if count < len {
-            let mut order = reduced::sort(&names, count);
-            for i in &mut order {
-                *i = lms[*i as usize];
-            }
-            *lms = order;
-            return;
-        }
-    }
-    lms.copy_from_slice(&rows[..len]);
 }
 
 /// If the sentinel is the only LMS position, all real S positions

@@ -1,13 +1,14 @@
 use core::arch::aarch64::*;
 
-use super::{compact, lane_mask};
+use crate::lane_ones;
+use crate::traits::WordCodes;
 
 #[target_feature(enable = "neon")]
 pub(super) unsafe fn compare<const BITS: u8>(
     left: &[u64; 4],
     right: &[u64; 4],
 ) -> ([u64; 4], [u64; 4]) {
-    let low = lane_mask::<BITS>();
+    let low = const { lane_ones(BITS as usize) };
     let high = low << (BITS - 1);
     let mut l = [0u64; 4];
     let mut e = [0u64; 4];
@@ -31,20 +32,7 @@ pub(super) unsafe fn compare<const BITS: u8>(
         }
     }
     (
-        l.map(|flags| compact::<BITS>(flags, high)),
-        e.map(|flags| compact::<BITS>(flags, high)),
+        l.map(WordCodes::compact_code_flags::<BITS>),
+        e.map(WordCodes::compact_code_flags::<BITS>),
     )
-}
-
-#[target_feature(enable = "neon")]
-pub(super) unsafe fn append_positions(dst: *mut u32, base: u32, mask: u8) {
-    // SAFETY: the caller provides eight writable output slots.
-    unsafe {
-        let indices = super::extract::POSITIONS[mask as usize].as_ptr();
-        let base = vdupq_n_u32(base);
-        for i in [0, 4] {
-            let values = vld1q_u32(indices.add(i));
-            vst1q_u32(dst.add(i), vaddq_u32(values, base));
-        }
-    }
 }

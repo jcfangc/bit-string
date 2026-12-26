@@ -1,26 +1,6 @@
 //! Bucket-wise final induction on packed codes or small integer names.
 
-use crate::{BitStr, WORD_BITS, code_mask};
 use alloc::vec::Vec;
-
-/// Induction visits predecessors in suffix order, so the word-crossing
-/// branch is difficult to predict. Both endpoint words exist. When they
-/// coincide the upper part contributes only bits outside the code mask.
-#[inline]
-pub(super) fn predecessor<const BITS: u8>(bits: BitStr<'_>, index: usize) -> u8 {
-    let width = BITS as usize;
-    if WORD_BITS.is_multiple_of(width) {
-        return crate::algos::code_at::<BITS>(bits, index);
-    }
-    let offset = bits.start() + index * width;
-    let words = bits.source().words();
-    let lo = words[offset / WORD_BITS];
-    let hi = words[(offset + (width - 1)) / WORD_BITS];
-    let shift = offset % WORD_BITS;
-    // Splitting the left shift keeps both counts below the word size.
-    let value = (lo >> shift) | ((hi << 1) << (WORD_BITS - 1 - shift));
-    value as u8 & code_mask::<BITS>()
-}
 
 /// Each bucket consists of L rows followed by S rows. A predecessor of an
 /// L suffix in bucket c is L if its code p is at least c. All p < c
@@ -185,6 +165,3 @@ pub(super) fn by_bucket<const SPARSE: bool>(
     }
     rows[0] = n as u32;
 }
-
-#[cfg(test)]
-mod tests_for_predecessor;

@@ -31,30 +31,10 @@
 
 mod bwt;
 mod fm_index;
-mod prefix;
+mod funcs_for_prefix;
 mod suffix_array;
 
 pub use bwt::{Bwt, bwt, inverse_bwt};
 pub use fm_index::{FmIndex, build_fm_index, count, locate, search};
-pub use prefix::{bit_common_prefix_len, common_prefix_len};
-pub use suffix_array::{BitSuffixArray, SuffixArray, bit_suffix_array, lcp_array, suffix_array};
-
-use crate::{BitStr, WORD_BITS, code_mask};
-
-#[inline]
-fn code_at<const BITS: u8>(bits: BitStr<'_>, index: usize) -> u8 {
-    let width = usize::from(BITS);
-    debug_assert!(index < bits.bit_len() / width);
-    debug_assert!(bits.start().is_multiple_of(width));
-    let offset = bits.start() + index * width;
-    let words = bits.source().words();
-    let word = offset / WORD_BITS;
-    let shift = offset % WORD_BITS;
-    let mut code = words[word] >> shift;
-    // Widths that divide a word never need a second read: both the view
-    // start and each code start are aligned to that width.
-    if !WORD_BITS.is_multiple_of(width) && shift + width > WORD_BITS {
-        code |= words[word + 1] << (WORD_BITS - shift);
-    }
-    (code as u8) & code_mask::<BITS>()
-}
+pub use funcs_for_prefix::{bit_common_prefix_len, common_prefix_len, lcp_array};
+pub use suffix_array::{BitSuffixArray, SuffixArray, bit_suffix_array, suffix_array};

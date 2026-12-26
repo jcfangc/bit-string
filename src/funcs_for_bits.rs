@@ -12,6 +12,20 @@ pub(crate) fn low_mask(bits: usize) -> u64 {
     }
 }
 
+/// Set the low bit of each complete `width`-bit field, starting at bit zero.
+/// An incomplete field at the high end contributes no bits.
+#[inline]
+pub(crate) const fn lane_ones(width: usize) -> u64 {
+    assert!(width > 0 && width <= WORD_BITS);
+    let mut mask = 0;
+    let mut offset = 0;
+    while offset + width <= WORD_BITS {
+        mask |= 1 << offset;
+        offset += width;
+    }
+    mask
+}
+
 /// Returns the mask for the last word of a bit string of total length `len`.
 ///
 /// The number of valid bits in the last word is `len % WORD_BITS`. When that
@@ -40,6 +54,9 @@ pub(crate) fn zero_words(words: usize) -> Vec<u64> {
     bits.resize(words, 0);
     bits
 }
+
+#[cfg(test)]
+mod tests_for_lane_ones;
 
 #[cfg(test)]
 mod tests_for_low_mask;

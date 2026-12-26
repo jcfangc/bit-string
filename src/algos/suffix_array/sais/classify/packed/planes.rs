@@ -3,9 +3,10 @@
 use alloc::vec;
 use core::arch::x86_64::_pext_u64;
 
-use crate::{BitStr, BitString, WORD_BITS, low_mask, word_len};
+use crate::{BitStr, WORD_BITS, lane_ones, low_mask, word_len};
 
-use super::{Classification, count_planes, extract, lane_mask, propagate};
+use super::funcs_for_histogram::count_planes;
+use super::{Classification, finish_batched, propagate};
 
 /// Extract each bit of the alphabet into its own 64-symbol mask. Reuse
 /// these masks for both the lexicographic comparison and the histogram.
@@ -14,7 +15,7 @@ pub(super) fn classify<const BITS: u8>(bits: BitStr<'_>) -> Classification<u32> 
     let width = usize::from(BITS);
     let len = bits.bit_len() / width;
     let lanes = WORD_BITS / width;
-    let lane = lane_mask::<BITS>();
+    let lane = const { lane_ones(BITS as usize) };
     let mut words = vec![0; word_len(len + 1)];
     words[len / WORD_BITS] = 1 << (len % WORD_BITS);
     let mut counts = vec![0; (1 << BITS) + 1];
@@ -66,11 +67,5 @@ pub(super) fn classify<const BITS: u8>(bits: BitStr<'_>) -> Classification<u32> 
         carry = s & 1 != 0;
         end = start;
     }
-    let s_type = BitString::from_owned_words(words, len + 1).unwrap();
-    let lms = extract::collect(&s_type);
-    Classification {
-        s_type,
-        lms,
-        counts,
-    }
+    finish_batched(words, len + 1, counts)
 }

@@ -1,5 +1,4 @@
 use super::*;
-use crate::algos::code_at;
 
 fn compare<const BITS: u8>() {
     let width = usize::from(BITS);
@@ -24,7 +23,7 @@ fn compare<const BITS: u8>() {
                     if i == len {
                         0
                     } else {
-                        usize::from(code_at::<BITS>(bits, i)) + 1
+                        (bits.get_chunk(i * width) & crate::low_mask(width)) as usize + 1
                     }
                 });
                 let packed = classify_packed::<BITS, usize>(bits);
