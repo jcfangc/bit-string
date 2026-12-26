@@ -1,10 +1,25 @@
 use super::*;
-use crate::extract_code_unchecked;
+use crate::traits::WordsCodes;
 
 impl<'ps, C, const BITS: u8> PackedStr<'ps, C, BITS>
 where
     C: PackedChar<BITS>,
 {
+    #[inline]
+    pub(crate) fn bit_view(&self) -> BitStr<'ps> {
+        self.bits
+    }
+
+    /// Read the numeric code without converting it to the alphabet type.
+    #[inline]
+    pub(crate) fn code_at(&self, index: usize) -> u8 {
+        debug_assert!(index < self.char_len());
+        self.bits
+            .source()
+            .words()
+            .read_code_at::<BITS>(self.bits.start(), index)
+    }
+
     pub fn char_len(&self) -> usize {
         self.bits.bit_len() / usize::from(BITS)
     }
@@ -27,7 +42,10 @@ where
         // crosses a word boundary, its successor are present in the source
         // words, including when the view starts at a non-word offset.
         let code = unsafe {
-            extract_code_unchecked::<BITS>(self.bits.source().words(), self.bits.start(), index)
+            self.bits
+                .source()
+                .words()
+                .read_code_at_unchecked::<BITS>(self.bits.start(), index)
         };
         Some(C::from_code(code).expect("PackedChar rejected a code in a PackedStr invariant"))
     }

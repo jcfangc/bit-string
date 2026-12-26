@@ -71,6 +71,32 @@ assert_eq!(sequence.char_len(), 3);
 zero-copy, character-aligned view. Manual `PackedChar` implementations remain
 available when an alphabet needs custom code conversion.
 
+## Sequence algorithms
+
+`bit_string::algos` works on borrowed views. Packed symbols sort by numeric
+code, and offsets count symbols from the start of the view. For example, using
+the `Base` alphabet above, both occurrences of `AC` are found in suffix order.
+
+```rust
+use bit_string::algos;
+use Base::{A, C};
+
+let text = PackedString::from_chars([A, C, A, C]);
+let pattern = PackedString::from_chars([A, C]);
+let sa = algos::suffix_array(text.as_packed_str());
+assert_eq!(sa.as_ref(), &[2, 0, 3, 1]);
+assert_eq!(algos::lcp_array(&sa), [0, 2, 0, 1]);
+
+let index = algos::build_fm_index(sa);
+assert_eq!(algos::locate(&index, pattern.as_packed_str()), &[2, 0]);
+```
+
+`bwt` and `inverse_bwt` keep the transformed and restored text packed.
+The FM-index retains the full suffix array so `locate` can borrow its results.
+For raw bit views, use `bit_common_prefix_len` and `bit_suffix_array`.
+Both `SuffixArray` and `BitSuffixArray` expose the sorted offsets as a
+borrowed slice through `as_ref()`.
+
 ## API by category
 
 ### Construction

@@ -121,3 +121,7 @@ required-features = ["bench-competitors"]
 [[bench]]
 name = "packed_matching"
 harness = false
+
+[[bench]]
+name = "algos"
+harness = false

@@ -19,9 +19,8 @@ where
     ReversibleCode<BITS>: PackedChar<BITS>,
 {
     let code_mask = ((1u16 << BITS) - 1) as usize;
-    let lengths: [usize; 11] = [0, 1, 7, 8, 21, 22, 63, 64, 65, 1024, 65_536];
-
-    for len in lengths {
+    // Exercise every possible tail length and source alignment.
+    for len in (0usize..=128).chain([1024, 65_536]) {
         for pattern in 0..3 {
             let original: Vec<_> = (0..len)
                 .map(|index| {

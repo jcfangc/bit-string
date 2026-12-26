@@ -23,6 +23,7 @@ where
 
 mod impls_for_access;
 mod impls_for_conversion;
+mod impls_for_counting;
 mod impls_for_eq;
 mod impls_for_iter;
 pub(crate) mod impls_for_matching;
